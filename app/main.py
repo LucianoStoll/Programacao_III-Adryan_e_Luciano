@@ -8,13 +8,27 @@ DESTAQUE = "#FED36A"
 TEXTO = "#CDECEF"
 TEXTO_SECUNDARIO = "#A9C1C3"
 
+#se n for numero manda o texto msm, a api q da o erro
+def para_numero(texto):
+    try:
+        return int(texto)
+    except ValueError:
+        return texto
+
 class Biblioteca:
-    
-    def __init__(self):
 
+    def __init__(self, page):
+
+        self.page = page
         self.api = Api()
+        self.lista = ft.GridView(
+            expand=True,
+            max_extent=160,
+            child_aspect_ratio=0.45,
+            spacing=20,
+            run_spacing=20,
+        )
 
-        self.listar_livros = ft.ListView()
 
         self.titulo = ft.Text(
             "Biblioteca",
@@ -22,24 +36,144 @@ class Biblioteca:
             weight=ft.FontWeight.BOLD,
         )
 
-    def Listar_Livros(self):
-        Livros = self.api.listar()
-        
-        if not Livros:
+        #formulario
+        self.campo_titulo = ft.TextField(label="Título")
+        self.campo_autor = ft.TextField(label="Autor")
+        self.campo_ano = ft.TextField(label="Ano", keyboard_type=ft.KeyboardType.NUMBER)
+        self.campo_paginas = ft.TextField(label="Páginas", keyboard_type=ft.KeyboardType.NUMBER)
+        self.campo_disponivel = ft.Switch(label="Disponível", value=True)
+        self.texto_erro = ft.Text("", color=ft.Colors.RED_300)
+
+        self.formulario = ft.AlertDialog(
+            
+            title=ft.Text("Novo livro"),
+            content=ft.Column(
+                tight=True,
+                width=350,
+                controls=[
+                    self.campo_titulo,
+                    self.campo_autor,
+                    self.campo_ano,
+                    self.campo_paginas,
+                    self.campo_disponivel,
+                    self.texto_erro,
+                ],
+            ),
+            actions=[
+                ft.TextButton(content="Cancelar", on_click=self.fechar_formulario),
+                ft.FilledButton(content="Salvar", on_click=self.salvar_livro),
+            ],
+        )
+
+    def abrir_formulario(self, e):
+        self.campo_titulo.value = ""
+        self.campo_autor.value = ""
+        self.campo_ano.value = ""
+        self.campo_paginas.value = ""
+        self.campo_disponivel.value = True
+        self.texto_erro.value = ""
+        self.page.show_dialog(self.formulario)
+
+    def fechar_formulario(self, e):
+        self.page.pop_dialog()
+
+    def salvar_livro(self, e):
+        dados = {
+            "titulo": self.campo_titulo.value.strip(),
+            "autor": self.campo_autor.value.strip(),
+            "ano": para_numero(self.campo_ano.value),
+            "paginas": para_numero(self.campo_paginas.value),
+            "disponivel": self.campo_disponivel.value,
+        }
+
+        sucesso, resposta = self.api.criar(dados)
+
+        if not sucesso:
+            self.texto_erro.value = resposta
             return
 
-        self.listar_livros.controls.clear()
+        self.page.pop_dialog()
+        self.carregar_livros()
+        self.lista.update()
+        self.page.show_dialog(ft.SnackBar(content=ft.Text(f'Livro "{resposta["titulo"]}" cadastrado!')))
 
-        for livro in Livros["Livros"]:
-            self.listar_livros.controls.append(
-                ft.Text(
-                    f'Titulo: {livro["titulo"]}\n'
-                    f'Autor: {livro["autor"]}\n'
-                    f'Ano: {livro["ano"]}\n'
-                )
-            )
+    def carregar_livros(self):
+        resposta = self.api.listar()
+
+        self.lista.controls.clear()
+
+        if resposta is None:
+            self.lista.controls.append(ft.Text("Não foi possível carregar os livros.", color=TEXTO))
+            return
+
+        livros = resposta["Livros"]
+
+        if not livros:
+            self.lista.controls.append(ft.Text("Nenhum livro encontrado.", color=TEXTO))
+            return
+
+        for livro in livros:
+            self.lista.controls.append(self.criar_card(livro))
+
+    def criar_card(self, livro):
+        if livro["disponivel"]:
+            status = ft.Text("Disponivel", color=DESTAQUE, size=11)
+        else:
+            status = ft.Text("Indisponivel", color=TEXTO_SECUNDARIO, size=11)
+
+        if livro.get("capa"): #se n tiver capa fica o icone
+            imagem = ft.Image(src=livro["capa"], fit=ft.BoxFit.COVER, width=160, height=240)
+        else:
+            imagem = ft.Icon(ft.Icons.MENU_BOOK, size=50, color=TEXTO_SECUNDARIO)
+
+        capa = ft.Container(
+            content=imagem,
+            expand=True,
+            bgcolor=CARD,
+            border_radius=8,
+            alignment=ft.Alignment.CENTER,
+            clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        )
+
+        return ft.Column(
+            spacing=2,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                capa,
+                ft.Text(livro["titulo"], size=13, weight=ft.FontWeight.BOLD, color=TEXTO,
+                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                ft.Text(livro["autor"], size=12, color=TEXTO_SECUNDARIO,
+                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                status,
+                #botao editar e excluir aqui dps
+            ],
+        )
+
+
+
         
     
+    def criar_botao_lateral(self, icone, texto, ao_clicar, cor_icone=TEXTO):
+        return ft.Container(
+            width=90,
+            padding=10,
+            border_radius=10,
+            ink=True,
+            on_click=ao_clicar,
+            content=ft.Column(
+                spacing=4,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(icone, size=28, color=cor_icone),
+                    ft.Text(texto, size=12, color=TEXTO, text_align=ft.TextAlign.CENTER),
+                ],
+            ),
+        )
+
+    def ir_para_home(self, e): #recarrega a lista
+        self.carregar_livros()
+        self.lista.update()
+
     def criar_aba_lateral(self):
         return ft.Container(
             width=100,
@@ -47,20 +181,22 @@ class Biblioteca:
             border_radius=10,
             padding=5,
             content=ft.Column(
+                spacing=15,
                 controls=[
                     ft.Icon(
                         ft.Icons.LOCAL_LIBRARY,
                         size=45,
                         color=TEXTO,
                     ),
-                    ft.Button(content="Home"),
+                    self.criar_botao_lateral(ft.Icons.HOME, "Home", self.ir_para_home),
+                    self.criar_botao_lateral(ft.Icons.ADD_CIRCLE, "Adicionar livro", self.abrir_formulario, cor_icone=DESTAQUE),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
         )
 
     def criar_principal(self):
-        self.Listar_Livros()
+        self.carregar_livros()
 
         return ft.Container(
             expand=True,
@@ -68,8 +204,7 @@ class Biblioteca:
             content=ft.Column(
                 controls=[
                     self.titulo,
-                    self.listar_livros,
-                    #ft.FloatingActionButton(icon=ft.Icons.ADD, content="Adicionar Livro", on_click=Api.criar),
+                    self.lista,
                 ],
                 expand=True,
             ),
@@ -90,7 +225,7 @@ def main(page: ft.Page):
     page.title = "Biblioteca"
     page.bgcolor = FUNDO
     page.padding = 0
-    page.add(Biblioteca().add_tela())
+    page.add(Biblioteca(page).add_tela())
 
 ft.run(main)
 

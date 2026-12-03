@@ -66,7 +66,7 @@ def cadastrar(request): #Tem que mudar muita coisa aqui #acho q ta bão já
         titulo=dados["titulo"], 
         autor=dados["autor"],
         ano=dados["ano"],
-        disponivel=dados["disponivel"],
+        disponivel=dados.get("disponivel", True),
         paginas=dados["paginas"],
 
         )
@@ -97,14 +97,16 @@ def livro_para_json(p):
         "titulo": p.titulo,
         "autor": p.autor,
         "ano": int(p.ano),
-        "páginas": int(p.paginas),
-        "disponível": bool(p.disponivel)
+        "paginas": int(p.paginas),
+        "disponivel": bool(p.disponivel)
     }
 
 @csrf_exempt
 def lista_livros(request): #filtro por titulo autor ano e nº paginas
 
-    livros_Filtrados = [] #lista com livros Filtardos
+    if request.method == "POST": #cadastra
+        return cadastrar(request)
+
     livros = Livro.objects.all() # busca todos os livros
 
     buscar = request.GET.get("busca", "").strip()
@@ -117,16 +119,8 @@ def lista_livros(request): #filtro por titulo autor ano e nº paginas
                 Q(paginas__icontains=buscar)
             )
 
-    for p in livros:
-            livros_Filtrados.append({
-                    "id": p.id,
-                    "titulo": p.titulo,
-                    "autor": p.autor,
-                    "ano": int(p.ano),
-                    "páginas": int(p.paginas),
-                    "disponível": bool(p.disponivel)
-                })
-        
+    livros_Filtrados = [livro_para_json(p) for p in livros] #lista com livros Filtrados
+
     return JsonResponse({"Livros": livros_Filtrados}, status=200)
 
 
