@@ -21,13 +21,8 @@ class Biblioteca:
 
         self.page = page
         self.api = Api()
-        self.lista = ft.GridView(
-            expand=True,
-            max_extent=160,
-            child_aspect_ratio=0.45,
-            spacing=20,
-            run_spacing=20,
-        )
+        self.lista = ft.Row(wrap=True, spacing=20, run_spacing=20)
+        self.livro_editando = None #None = livro novo, se tiver id ta editando
 
 
         self.titulo = ft.Text(
@@ -66,11 +61,25 @@ class Biblioteca:
         )
 
     def abrir_formulario(self, e):
+        self.livro_editando = None
+        self.formulario.title.value = "Novo livro"
         self.campo_titulo.value = ""
         self.campo_autor.value = ""
         self.campo_ano.value = ""
         self.campo_paginas.value = ""
         self.campo_disponivel.value = True
+        self.texto_erro.value = ""
+        self.page.show_dialog(self.formulario)
+
+    def abrir_edicao(self, e):
+        livro = e.control.data
+        self.livro_editando = livro["id"]
+        self.formulario.title.value = "Editar livro"
+        self.campo_titulo.value = livro["titulo"]
+        self.campo_autor.value = livro["autor"]
+        self.campo_ano.value = str(livro["ano"])
+        self.campo_paginas.value = str(livro["paginas"])
+        self.campo_disponivel.value = livro["disponivel"]
         self.texto_erro.value = ""
         self.page.show_dialog(self.formulario)
 
@@ -86,7 +95,12 @@ class Biblioteca:
             "disponivel": self.campo_disponivel.value,
         }
 
-        sucesso, resposta = self.api.criar(dados)
+        if self.livro_editando is None:
+            sucesso, resposta = self.api.criar(dados)
+            aviso = "cadastrado"
+        else:
+            sucesso, resposta = self.api.editar(self.livro_editando, dados)
+            aviso = "alterado"
 
         if not sucesso:
             self.texto_erro.value = resposta
@@ -95,7 +109,38 @@ class Biblioteca:
         self.page.pop_dialog()
         self.carregar_livros()
         self.lista.update()
-        self.page.show_dialog(ft.SnackBar(content=ft.Text(f'Livro "{resposta["titulo"]}" cadastrado!')))
+        self.mostrar_aviso(f'Livro "{resposta["titulo"]}" {aviso}!')
+
+    def confirmar_exclusao(self, e):
+        livro = e.control.data
+
+        confirmacao = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Excluir livro"),
+            content=ft.Text(f'Tem certeza que quer excluir "{livro["titulo"]}"?'),
+            actions=[
+                ft.TextButton(content="Cancelar", on_click=self.fechar_formulario),
+                ft.FilledButton(content="Excluir", bgcolor=ft.Colors.RED_400, data=livro, on_click=self.excluir_livro),
+            ],
+        )
+        self.page.show_dialog(confirmacao)
+
+    def excluir_livro(self, e):
+        livro = e.control.data
+        self.page.pop_dialog()
+
+        sucesso, resposta = self.api.excluir(livro["id"])
+
+        if sucesso:
+            self.mostrar_aviso(f'Livro "{livro["titulo"]}" excluído!')
+        else:
+            self.mostrar_aviso(resposta)
+
+        self.carregar_livros()
+        self.lista.update()
+
+    def mostrar_aviso(self, texto):
+        self.page.show_dialog(ft.SnackBar(content=ft.Text(texto)))
 
     def carregar_livros(self):
         resposta = self.api.listar()
@@ -122,30 +167,78 @@ class Biblioteca:
             status = ft.Text("Indisponivel", color=TEXTO_SECUNDARIO, size=11)
 
         if livro.get("capa"): #se n tiver capa fica o icone
-            imagem = ft.Image(src=livro["capa"], fit=ft.BoxFit.COVER, width=160, height=240)
+            imagem = ft.Image(src=livro["capa"], fit=ft.BoxFit.COVER, width=140, height=210)
         else:
             imagem = ft.Icon(ft.Icons.MENU_BOOK, size=50, color=TEXTO_SECUNDARIO)
 
         capa = ft.Container(
             content=imagem,
-            expand=True,
+            width=140,
+            height=210,
             bgcolor=CARD,
             border_radius=8,
             alignment=ft.Alignment.CENTER,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
         )
 
-        return ft.Column(
-            spacing=2,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        #icone de ... no canto da capa
+        capa_com_icone = ft.Stack(
+            width=140,
+            height=210,
             controls=[
                 capa,
-                ft.Text(livro["titulo"], size=13, weight=ft.FontWeight.BOLD, color=TEXTO,
-                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-                ft.Text(livro["autor"], size=12, color=TEXTO_SECUNDARIO,
-                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-                status,
-                #botao editar e excluir aqui dps
+                ft.Container(
+                    top=6,
+                    right=6,
+                    padding=2,
+                    border_radius=20,
+                    bgcolor=ft.Colors.with_opacity(0.6, FUNDO),
+                    content=ft.Icon(ft.Icons.MORE_HORIZ, size=18, color=TEXTO),
+                ),
+            ],
+        )
+
+        card = ft.Container(
+            width=140,
+            bgcolor=FUNDO,
+            border_radius=8,
+            ink=True,
+            data=livro,
+            on_click=self.abrir_edicao, #clicou no livro abre pra editar
+            content=ft.Column(
+                tight=True,
+                spacing=2,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    capa_com_icone,
+                    ft.Text(livro["titulo"], size=13, weight=ft.FontWeight.BOLD, color=TEXTO,
+                            max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                    ft.Text(livro["autor"], size=12, color=TEXTO_SECUNDARIO,
+                            max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                    status,
+                ],
+            ),
+        )
+
+        #segurando o clique abre o menu com editar e excluir
+        return ft.CupertinoContextMenu(
+            enable_haptic_feedback=True,
+            content=card,
+            actions=[
+                ft.CupertinoContextMenuAction(
+                    content="Editar",
+                    default=True,
+                    trailing_icon=ft.Icons.EDIT,
+                    data=livro,
+                    on_click=self.abrir_edicao,
+                ),
+                ft.CupertinoContextMenuAction(
+                    content="Excluir",
+                    destructive=True,
+                    trailing_icon=ft.Icons.DELETE,
+                    data=livro,
+                    on_click=self.confirmar_exclusao,
+                ),
             ],
         )
 
@@ -207,6 +300,7 @@ class Biblioteca:
                     self.lista,
                 ],
                 expand=True,
+                scroll=ft.ScrollMode.AUTO,
             ),
         )
 

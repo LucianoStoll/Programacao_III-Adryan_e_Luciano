@@ -31,16 +31,37 @@ class Api:
         if response.status_code == 201:
             return True, response.json()
 
-        try: #erro 400 vem com {"erro": ...}
-            return False, response.json()["erro"]
-        except (ValueError, KeyError):
-            return False, f"Erro inesperado ({response.status_code})"
+        return False, self.mensagem_erro(response)
 
-    def excluir():
-        pass
+    def editar(self, id, dados):
+        try:
+            response = requests.put(f"{self.ApiUrl}/livros/{id}/", json=dados)
+
+        except requests.exceptions.RequestException:
+            return False, "Não foi possível conectar com o servidor"
+
+        if response.status_code == 200:
+            return True, response.json()
+
+        return False, self.mensagem_erro(response)
+
+    def excluir(self, id):
+        try:
+            response = requests.delete(f"{self.ApiUrl}/livros/{id}/")
+
+        except requests.exceptions.RequestException:
+            return False, "Não foi possível conectar com o servidor"
+
+        if response.status_code == 204:
+            return True, None
+
+        return False, self.mensagem_erro(response)
+
+    def mensagem_erro(self, response): #erro 400 e 404 vem com {"erro": ...}
+        try:
+            return response.json()["erro"]
+        except (ValueError, KeyError):
+            return f"Erro inesperado ({response.status_code})"
 
     def filtrar():
-        pass
-
-    def editar():
         pass
