@@ -4,15 +4,24 @@ from .models import Livro
 import json
 from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Q
+from datetime import date
 
 # Create your views here.
 def validar(dados):
     if not dados.get("titulo"):
         return "O título é obrigatório"
+    
     ano = dados.get("ano")
+    ano_atual = date.today().year
 
-    if not isinstance(ano, (int)) or ano <= 0:
-        return "O ano deve ser um número maior que zero"
+    if type(ano) != int:
+        return "O ano deve ser um número inteiro"
+
+    if ano <= 0:
+        return "O ano deve ser maior que zero"
+
+    if ano > ano_atual:
+        return f"O ano não pode ser maior que {ano_atual}"
     
     paginas = dados.get("paginas", 0)
 
