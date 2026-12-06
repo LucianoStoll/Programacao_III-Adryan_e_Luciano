@@ -96,14 +96,22 @@ class Biblioteca:
         }
 
         if self.livro_editando is None:
-            sucesso, resposta = self.api.criar(dados)
+            sucesso, resposta, status = self.api.criar(dados)
             aviso = "cadastrado"
         else:
-            sucesso, resposta = self.api.editar(self.livro_editando, dados)
+            sucesso, resposta, status = self.api.editar(self.livro_editando, dados)
             aviso = "alterado"
 
-        if not sucesso:
+        if status == 404: #o livro foi apagado enquanto o formulario estava aberto
+            self.page.pop_dialog()
+            self.carregar_livros()
+            self.lista.update()
+            self.mostrar_aviso(resposta)
+            return
+
+        if not sucesso: #erro 400 (msg da api) ou servidor desligado: fica no formulario
             self.texto_erro.value = resposta
+            self.texto_erro.update()
             return
 
         self.page.pop_dialog()
@@ -129,12 +137,12 @@ class Biblioteca:
         livro = e.control.data
         self.page.pop_dialog()
 
-        sucesso, resposta = self.api.excluir(livro["id"])
+        sucesso, resposta, status = self.api.excluir(livro["id"])
 
         if sucesso:
-            self.mostrar_aviso(f'Livro "{livro["titulo"]}" excluído!')
+            self.mostrar_aviso(f'Livro "{livro["titulo"]}"foi excluído!')
         else:
-            self.mostrar_aviso(resposta)
+            self.mostrar_aviso(resposta) #404 ja foi excluido ou servidor desligado
 
         self.carregar_livros()
         self.lista.update()
@@ -148,17 +156,21 @@ class Biblioteca:
         self.lista.controls.clear()
 
         if resposta is None:
-            self.lista.controls.append(ft.Text("Não foi possível carregar os livros.", color=TEXTO))
-            return
+            self.lista.controls.append(ft.Text(
+                "Não foi possível carregar os livros. Verifique se o servidor(API) está rodando e clique no Home para tentar de novo.",
+                color=TEXTO))
+            return False
 
         livros = resposta["Livros"]
 
         if not livros:
             self.lista.controls.append(ft.Text("Nenhum livro encontrado.", color=TEXTO))
-            return
+            return True
 
         for livro in livros:
             self.lista.controls.append(self.criar_card(livro))
+
+        return True
 
     def criar_card(self, livro):
         if livro["disponivel"]:
@@ -264,8 +276,11 @@ class Biblioteca:
         )
 
     def ir_para_home(self, e): #recarrega a lista
-        self.carregar_livros()
+        carregou = self.carregar_livros()
         self.lista.update()
+
+        if not carregou:
+            self.mostrar_aviso("Servidor está desligado ou inacessível")
 
     def criar_aba_lateral(self):
         return ft.Container(
@@ -322,13 +337,3 @@ def main(page: ft.Page):
     page.add(Biblioteca(page).add_tela())
 
 ft.run(main)
-
-
-     
-
-
-    
-
-    
-
-    
