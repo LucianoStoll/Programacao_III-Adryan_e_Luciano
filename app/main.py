@@ -31,6 +31,15 @@ class Biblioteca:
             weight=ft.FontWeight.BOLD,
         )
 
+        self.campo_busca = ft.TextField(
+            value="",
+            hint_text="Buscar por título, autor, ano...",
+            prefix_icon=ft.Icons.SEARCH,
+            width=320,
+            border=ft.OutlineInputBorder(border_radius=20),
+            on_change=self.buscar, #busca a cada letra digitada
+        )
+
         #formulario
         self.campo_titulo = ft.TextField(label="Título")
         self.campo_autor = ft.TextField(label="Autor")
@@ -150,8 +159,12 @@ class Biblioteca:
     def mostrar_aviso(self, texto):
         self.page.show_dialog(ft.SnackBar(content=ft.Text(texto)))
 
+    def buscar(self, e):
+        self.carregar_livros()
+        self.lista.update()
+
     def carregar_livros(self):
-        resposta = self.api.listar()
+        resposta = self.api.listar(self.campo_busca.value.strip())
 
         self.lista.controls.clear()
 
@@ -275,7 +288,9 @@ class Biblioteca:
             ),
         )
 
-    def ir_para_home(self, e): #recarrega a lista
+    def ir_para_home(self, e): #limpa a busca e recarrega a lista
+        self.campo_busca.value = ""
+        self.campo_busca.update()
         carregou = self.carregar_livros()
         self.lista.update()
 
@@ -311,7 +326,10 @@ class Biblioteca:
             padding=30,
             content=ft.Column(
                 controls=[
-                    self.titulo,
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        controls=[self.titulo, self.campo_busca],
+                    ),
                     self.lista,
                 ],
                 expand=True,

@@ -7,10 +7,10 @@ class Api:
         self.ApiUrl = "http://127.0.0.1:8000"
         self.timeout = 5 #segundos pro app não travar
 
-    def listar(self):
+    def listar(self, busca=""): #busca vazia = todos os livros
 
         try:
-            response = requests.get(f"{self.ApiUrl}/livros/", timeout=self.timeout)
+            response = requests.get(f"{self.ApiUrl}/livros/", params={"busca": busca}, timeout=self.timeout)
             response.raise_for_status()
             livros = response.json()
             return livros
@@ -69,6 +69,3 @@ class Api:
             return response.json()["erro"]
         except (ValueError, KeyError):
             return f"Erro inesperado ({response.status_code})"
-
-    def filtrar():
-        pass
