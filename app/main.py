@@ -37,7 +37,7 @@ class Biblioteca:
             prefix_icon=ft.Icons.SEARCH,
             width=320,
             border=ft.OutlineInputBorder(border_radius=20),
-            on_change=self.buscar, #busca a cada letra digitada
+            on_change=self.buscar, # cada vez q digita ela busca
         )
 
         #formulario
@@ -47,6 +47,11 @@ class Biblioteca:
         self.campo_paginas = ft.TextField(label="Páginas", keyboard_type=ft.KeyboardType.NUMBER)
         self.campo_disponivel = ft.Switch(label="Disponível", value=True)
         self.texto_erro = ft.Text("", color=ft.Colors.RED_300)
+        self.botao_excluir = ft.TextButton( #so aparece quando ta editando
+            content=ft.Text("Excluir", color=ft.Colors.RED_300),
+            icon=ft.Icon(ft.Icons.DELETE, color=ft.Colors.RED_300),
+            on_click=self.excluir_do_formulario,
+        )
 
         self.formulario = ft.AlertDialog(
             
@@ -64,8 +69,14 @@ class Biblioteca:
                 ],
             ),
             actions=[
-                ft.TextButton(content="Cancelar", on_click=self.fechar_formulario),
-                ft.FilledButton(content="Salvar", on_click=self.salvar_livro),
+                self.botao_excluir,
+                ft.Row(
+                    tight=True,
+                    controls=[
+                        ft.TextButton(content="Cancelar", on_click=self.fechar_formulario),
+                        ft.FilledButton(content="Salvar", on_click=self.salvar_livro),
+                    ],
+                ),
             ],
         )
 
@@ -78,6 +89,8 @@ class Biblioteca:
         self.campo_paginas.value = ""
         self.campo_disponivel.value = True
         self.texto_erro.value = ""
+        self.botao_excluir.visible = False
+        self.formulario.actions_alignment = ft.MainAxisAlignment.END
         self.page.show_dialog(self.formulario)
 
     def abrir_edicao(self, e):
@@ -90,10 +103,17 @@ class Biblioteca:
         self.campo_paginas.value = str(livro["paginas"])
         self.campo_disponivel.value = livro["disponivel"]
         self.texto_erro.value = ""
+        self.botao_excluir.visible = True
+        self.botao_excluir.data = livro
+        self.formulario.actions_alignment = ft.MainAxisAlignment.SPACE_BETWEEN #excluir na esquerda
         self.page.show_dialog(self.formulario)
 
     def fechar_formulario(self, e):
         self.page.pop_dialog()
+
+    def excluir_do_formulario(self, e): #fecha o formulario e abre a confirmacao
+        self.page.pop_dialog()
+        self.confirmar_exclusao(e)
 
     def salvar_livro(self, e):
         dados = {
@@ -118,7 +138,7 @@ class Biblioteca:
             self.mostrar_aviso(resposta)
             return
 
-        if not sucesso: #erro 400 (msg da api) ou servidor desligado: fica no formulario
+        if not sucesso: #erro 400 (msg da api) ou servidor 
             self.texto_erro.value = resposta
             self.texto_erro.update()
             return
@@ -151,7 +171,7 @@ class Biblioteca:
         if sucesso:
             self.mostrar_aviso(f'Livro "{livro["titulo"]}"foi excluído!')
         else:
-            self.mostrar_aviso(resposta) #404 ja foi excluido ou servidor desligado
+            self.mostrar_aviso(resposta) #404 ja foi excluido ou servidor off
 
         self.carregar_livros()
         self.lista.update()
@@ -191,27 +211,21 @@ class Biblioteca:
         else:
             status = ft.Text("Indisponivel", color=TEXTO_SECUNDARIO, size=11)
 
-        if livro.get("capa"): #se n tiver capa fica o icone
-            imagem = ft.Image(src=livro["capa"], fit=ft.BoxFit.COVER, width=140, height=210)
-        else:
-            imagem = ft.Icon(ft.Icons.MENU_BOOK, size=50, color=TEXTO_SECUNDARIO)
-
-        capa = ft.Container(
-            content=imagem,
+        icone_livro = ft.Container(
+            content=ft.Icon(ft.Icons.MENU_BOOK, size=50, color=TEXTO_SECUNDARIO),
             width=140,
             height=210,
             bgcolor=CARD,
             border_radius=8,
             alignment=ft.Alignment.CENTER,
-            clip_behavior=ft.ClipBehavior.HARD_EDGE,
         )
 
-        #icone de ... no canto da capa
-        capa_com_icone = ft.Stack(
+        #icone de ... no canto
+        icone_com_menu = ft.Stack(
             width=140,
             height=210,
             controls=[
-                capa,
+                icone_livro,
                 ft.Container(
                     top=6,
                     right=6,
@@ -235,7 +249,7 @@ class Biblioteca:
                 spacing=2,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    capa_com_icone,
+                    icone_com_menu,
                     ft.Text(livro["titulo"], size=13, weight=ft.FontWeight.BOLD, color=TEXTO,
                             max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                     ft.Text(livro["autor"], size=12, color=TEXTO_SECUNDARIO,
